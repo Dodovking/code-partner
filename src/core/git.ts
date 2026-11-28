@@ -139,6 +139,14 @@ export async function mergeAbbrechen(root: string): Promise<void> {
   await git(root, ['merge', '--abort']).catch(() => undefined);
 }
 
+/** Läuft gerade ein Merge genau dieses Branches? */
+export async function mergeVon(root: string, branch: string): Promise<boolean> {
+  const gitDir = (await git(root, ['rev-parse', '--git-dir'])).trim();
+  const datei = path.resolve(root, gitDir, 'MERGE_HEAD');
+  if (!fs.existsSync(datei)) return false;
+  return fs.readFileSync(datei, 'utf8').trim() === (await git(root, ['rev-parse', branch])).trim();
+}
+
 export async function mergeLaeuft(root: string): Promise<boolean> {
   const gitDir = (await git(root, ['rev-parse', '--git-dir'])).trim();
   return fs.existsSync(path.resolve(root, gitDir, 'MERGE_HEAD'));
