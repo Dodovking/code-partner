@@ -42,7 +42,7 @@ export function startDatei(aktiv: string | undefined, dateien: string[]): string
 }
 
 export function startPlan(datei: string, plattform: NodeJS.Platform = process.platform): StartPlan {
-  if (!/^[\p{L}\p{N} ._\-/()+,]+$/u.test(datei)) throw new Error(`Der Dateiname „${datei}“ enthält Zeichen, mit denen sie nicht gestartet werden kann.`);
+  if (!/^[\p{L}\p{M}\p{N} ._\-/()+,]+$/u.test(datei)) throw new Error(`Der Dateiname „${datei}“ enthält Zeichen, mit denen sie nicht gestartet werden kann.`);
   const pfad = plattform === 'win32' ? datei.replace(/\//g, '\\') : datei;
   const ext = path.extname(datei).toLowerCase();
   if (ext === '.py') return { art: 'befehl', datei, befehl: `${plattform === 'win32' ? 'python' : 'python3'} -u "${pfad}"` };

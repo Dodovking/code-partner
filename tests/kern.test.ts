@@ -115,6 +115,7 @@ describe('Starten und Projekte', () => {
     expect(() => startPlan('a" & del x.py')).toThrow();
     expect(() => startPlan('$(touch x).py', 'linux')).toThrow();
     expect(() => startPlan('`id`.py', 'linux')).toThrow();
+    expect(startPlan('U\u0308bung.py', 'linux')).toMatchObject({ art: 'befehl' });
     expect(startPlan('Übung (1)/mein-spiel_2.py', 'linux')).toMatchObject({ befehl: 'python3 -u "Übung (1)/mein-spiel_2.py"' });
   });
 
