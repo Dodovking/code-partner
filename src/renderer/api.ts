@@ -46,7 +46,7 @@ const i = <T,>(ch: string, ...a: unknown[]): Promise<T> => b().invoke(ch, ...a);
 
 export const api = {
   bestaetigen: (frage: string) => i<boolean>('bestaetigen', frage),
-  projektNeu: () => i<ProjektInfo | null>('projekt:neu'),
+  projektNeu: () => i<(ProjektInfo & { beispiel: boolean }) | null>('projekt:neu'),
   projektWaehlen: () => i<ProjektInfo | null>('projekt:waehlen'),
   projektOeffnen: (root: string) => i<ProjektInfo>('projekt:oeffnen', root),
   projektAktuell: () => i<ProjektInfo | null>('projekt:aktuell'),

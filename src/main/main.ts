@@ -140,10 +140,9 @@ function ipc(): void {
     const r = await dialog.showOpenDialog(win!, { title: 'Ordner für das neue Projekt wählen oder anlegen', buttonLabel: 'Hier anlegen', properties: ['openDirectory', 'createDirectory'] });
     if (r.canceled) return null;
     const root = r.filePaths[0];
-    if (!fs.readdirSync(root).some((n) => !n.startsWith('.'))) {
-      fs.writeFileSync(path.join(root, 'main.py'), 'def begruessen(name):\n    return f"Hallo, {name}!"\n\n\nif __name__ == "__main__":\n    print(begruessen("Welt"))\n');
-    }
-    return projektOeffnen(root);
+    const beispiel = !fs.readdirSync(root).some((n) => !n.startsWith('.'));
+    if (beispiel) fs.writeFileSync(path.join(root, 'main.py'), 'def begruessen(name):\n    return f"Hallo, {name}!"\n\n\nif __name__ == "__main__":\n    print(begruessen("Welt"))\n');
+    return { ...(await projektOeffnen(root)), beispiel };
   });
   h('projekt:oeffnen', (root: string) => projektOeffnen(root));
   h('projekt:aktuell', () => (platz ? { root: platz.root, name: path.basename(platz.root) } : null));

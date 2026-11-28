@@ -326,9 +326,20 @@ export function App() {
     if (seite === 'versionen' && projekt) void api.versionen().then(setVersionen);
   }, [seite, projekt, aufgaben.filter((a) => a.status === 'fertig').length]);
 
+  const meldungsListe = (
+    <div className="meldungen">
+      {meldungen.map((m) => (
+        <div key={m.id} className="meldung" onClick={() => setMeldungen((x) => x.filter((y) => y.id !== m.id))}>
+          {m.text}
+        </div>
+      ))}
+    </div>
+  );
+
   if (!settings) return <div className="laden">CodePartner startet …</div>;
   if (!projekt)
     return (
+      <>
       <Start
         settings={settings}
         onWaehlen={() => api.projektWaehlen().then(projektLaden).catch((e) => melden(fehlerText(e)))}
@@ -337,12 +348,14 @@ export function App() {
             .projektNeu()
             .then(async (p) => {
               await projektLaden(p);
-              if (p) await oeffnen('main.py').catch(() => undefined);
+              if (p?.beispiel) await oeffnen('main.py');
             })
             .catch((e) => melden(fehlerText(e)))
         }
         onOeffnen={(r) => api.projektOeffnen(r).then(projektLaden).catch((e) => melden(fehlerText(e)))}
       />
+      {meldungsListe}
+      </>
     );
 
   const aktivTab = tabs.find((t) => t.datei === aktiv);
@@ -594,13 +607,7 @@ export function App() {
         </div>
       )}
       {einstellungen && <Einstellungen settings={settings} onSettings={setSettings} onSchliessen={() => setEinstellungen(false)} />}
-      <div className="meldungen">
-        {meldungen.map((m) => (
-          <div key={m.id} className="meldung" onClick={() => setMeldungen((x) => x.filter((y) => y.id !== m.id))}>
-            {m.text}
-          </div>
-        ))}
-      </div>
+      {meldungsListe}
     </div>
   );
 }
