@@ -1,0 +1,41 @@
+{
+  "name": "code-partner",
+  "productName": "CodePartner",
+  "version": "0.1.0",
+  "description": "Gemeinsamer Coding-Assistent für Java, Python, Lua und SQL: Editor, Assistenten-Panel und Aufgaben-Board.",
+  "author": "Dominik",
+  "license": "MIT",
+  "private": true,
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build:main": "tsc -p tsconfig.main.json",
+    "build:renderer": "vite build",
+    "build": "npm run build:main && npm run build:renderer",
+    "start": "npm run build && electron .",
+    "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
+    "test": "vitest run",
+    "dist:win": "npm run build && electron-builder --win --x64 --publish never",
+    "e2e": "tsx scripts/e2e-headless.ts"
+  },
+  "dependencies": {
+    "sql.js": "^1.13.0",
+    "tree-sitter-wasms": "^0.1.13",
+    "web-tree-sitter": "^0.25.10"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/sql.js": "^1.4.11",
+    "@vitejs/plugin-react": "^6.2.1",
+    "electron": "^44.10.2",
+    "electron-builder": "^26.18.0",
+    "monaco-editor": "^0.55.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.6",
+    "vitest": "^5.1.0"
+  }
+}
