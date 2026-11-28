@@ -278,9 +278,11 @@ export function App() {
     try {
       for (const t of tabsRef.current) {
         const m = modell(t.datei);
-        if (t.dirty && m) await api.schreiben(t.datei, m.getValue());
+        if (!t.dirty || !m) continue;
+        const inhalt = m.getValue();
+        await api.schreiben(t.datei, inhalt);
+        if (m.getValue() === inhalt) setTabs((l) => l.map((x) => (x.datei === t.datei ? { ...x, dirty: false } : x)));
       }
-      setTabs((t) => t.map((x) => ({ ...x, dirty: false })));
       const plan = await api.startPlan(aktiv ?? undefined);
       if (plan.art === 'sql') {
         const sql = modell(plan.datei)?.getValue() ?? (await api.lesen(plan.datei));
