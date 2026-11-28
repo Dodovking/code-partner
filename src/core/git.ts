@@ -106,6 +106,7 @@ export async function mergen(root: string, branch: string, nachricht: string): P
     await git(root, ['merge', '--no-ff', '-m', nachricht, branch], true);
     return { ok: true, commit: await head(root) };
   } catch (e) {
+    if (!(await mergeVon(root, branch))) throw e;
     const konflikte = await offeneKonflikte(root);
     if (!konflikte.length) throw e;
     return { ok: false, konflikte };
