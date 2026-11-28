@@ -147,6 +147,18 @@ export async function mergeVon(root: string, branch: string): Promise<boolean> {
   return fs.readFileSync(datei, 'utf8').trim() === (await git(root, ['rev-parse', branch])).trim();
 }
 
+/** Offener Merge eines älteren Stands dieses Branches (z. B. vor einer Nachbesserung)? */
+export async function mergeVonAelteremStand(root: string, branch: string): Promise<boolean> {
+  const gitDir = (await git(root, ['rev-parse', '--git-dir'])).trim();
+  const datei = path.resolve(root, gitDir, 'MERGE_HEAD');
+  if (!fs.existsSync(datei)) return false;
+  const mergeHead = fs.readFileSync(datei, 'utf8').trim();
+  return git(root, ['merge-base', '--is-ancestor', mergeHead, branch]).then(
+    () => true,
+    () => false,
+  );
+}
+
 export async function mergeLaeuft(root: string): Promise<boolean> {
   const gitDir = (await git(root, ['rev-parse', '--git-dir'])).trim();
   return fs.existsSync(path.resolve(root, gitDir, 'MERGE_HEAD'));

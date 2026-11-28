@@ -363,6 +363,10 @@ Wenn eine Entscheidung nötig ist, die du nicht sicher ableiten kannst, nutze ru
   async uebernehmen(id: string): Promise<UebernahmeErgebnis> {
     const a = this.get(id);
     if (a.status !== 'pruefung') throw new Error('Nur geprüfte Aufgaben können übernommen werden.');
+    if ((await g.mergeLaeuft(this.root)) && !(await g.mergeVon(this.root, a.branch)) && (await g.mergeVonAelteremStand(this.root, a.branch))) {
+      await g.mergeAbbrechen(this.root);
+      this.log(a, 'info', 'Alte, offene Übernahme dieser Aufgabe verworfen – der nachgebesserte Stand wird neu übernommen.');
+    }
     if (await g.mergeLaeuft(this.root)) {
       if (!(await g.mergeVon(this.root, a.branch))) throw new Error('Eine andere Übernahme ist noch offen. Bitte erst deren Konflikte lösen.');
       return { ok: false, konflikte: await g.offeneKonflikte(this.root), nachricht: 'Die Übernahme wartet noch auf deine Entscheidung pro Datei.' };
