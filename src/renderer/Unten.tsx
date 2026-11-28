@@ -24,6 +24,9 @@ export function Probleme({ befunde, onSpringe, fokus }: { befunde: Record<string
   );
 }
 
+// Vorgaben überleben ein Neu-Einhängen der Panels (z. B. nach Aufgaben → Editor) und dürfen nur einmal laufen.
+const erledigt = { terminal: 0, sql: 0 };
+
 export function Terminal({ vorgabe }: { vorgabe: { befehl: string; n: number } | null }) {
   const [ausgabe, setAusgabe] = useState('');
   const [befehl, setBefehl] = useState('');
@@ -80,7 +83,8 @@ export function Terminal({ vorgabe }: { vorgabe: { befehl: string; n: number } |
   };
 
   useEffect(() => {
-    if (!vorgabe) return;
+    if (!vorgabe || vorgabe.n === erledigt.terminal) return;
+    erledigt.terminal = vorgabe.n;
     void (async () => {
       if (lauf.current) {
         await api.befehlStopp();
@@ -168,7 +172,8 @@ export function SqlTest({ vorgabe, datei }: { vorgabe: { sql: string; n: number 
   };
 
   useEffect(() => {
-    if (vorgabe) {
+    if (vorgabe && vorgabe.n !== erledigt.sql) {
+      erledigt.sql = vorgabe.n;
       setSql(vorgabe.sql);
       void testen(vorgabe.sql);
     }
