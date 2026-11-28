@@ -118,6 +118,25 @@ export function App() {
 
   const baumLaden = useCallback(() => api.baum().then(setBaum).catch(() => undefined), []);
 
+  const [eingabeDlg, setEingabeDlg] = useState<{ titel: string; wert: string; fertig: (w: string | null) => void } | null>(null);
+  const eingabe = (titel: string, wert = '') => new Promise<string | null>((fertig) => setEingabeDlg({ titel, wert, fertig }));
+
+  /** Nach Übernahme/Rücknahme: Dateibaum und offene Tabs vom Datenträger neu laden. */
+  const dateienNeuLaden = useCallback(async () => {
+    await baumLaden();
+    for (const t of tabsRef.current) {
+      const neu = await api.lesen(t.datei).catch(() => null);
+      if (neu === null || neu === modell(t.datei)?.getValue()) continue;
+      if (t.dirty) melden(`${t.datei} wurde geändert, du hast dort aber ungespeicherte Änderungen. Beim Speichern überschreibst du die neue Version.`);
+      else inhaltSetzen(t.datei, neu);
+    }
+  }, [baumLaden]);
+
+  const projektWechseln = () => {
+    if (tabsRef.current.some((t) => t.dirty) && !confirm('Es gibt ungespeicherte Änderungen. Trotzdem ein anderes Projekt öffnen? Die Änderungen gehen verloren.')) return;
+    api.projektWaehlen().then(projektLaden).catch((e) => melden(fehlerText(e)));
+  };
+
   const projektLaden = useCallback(
     async (p: ProjektInfo | null) => {
       if (!p) return;
@@ -256,7 +275,7 @@ export function App() {
   };
 
   const neueDatei = async (ordner: boolean) => {
-    const name = prompt(ordner ? 'Name des neuen Ordners (z. B. src/util):' : 'Name der neuen Datei (z. B. src/main.py):');
+    const name = await eingabe(ordner ? 'Name des neuen Ordners (z. B. src/util):' : 'Name der neuen Datei (z. B. src/main.py):');
     if (!name) return;
     try {
       await api.neu(name.trim(), ordner);
@@ -268,7 +287,7 @@ export function App() {
   };
 
   const umbenennen = async (pfad: string) => {
-    const nach = prompt('Neuer Name/Pfad:', pfad);
+    const nach = await eingabe('Neuer Name/Pfad:', pfad);
     if (!nach || nach === pfad) return;
     try {
       await api.umbenennen(pfad, nach);
@@ -322,7 +341,7 @@ export function App() {
         <div className="brand">
           <span className="logo">CP</span> CodePartner
         </div>
-        <button className="ghost projektname" title={projekt.root} onClick={() => api.projektWaehlen().then(projektLaden)}>
+        <button className="ghost projektname" title={projekt.root} onClick={projektWechseln}>
           📂 {projekt.name}
         </button>
         <div className="umschalter">
@@ -345,7 +364,7 @@ export function App() {
           className="soft"
           title="Aktuellen Stand als Version speichern (Git)"
           onClick={async () => {
-            const n = prompt('Beschreibung der Version:', 'Zwischenstand');
+            const n = await eingabe('Beschreibung der Version:', 'Zwischenstand');
             if (n === null) return;
             const r = await api.sichern(n).catch((e) => (melden(fehlerText(e)), undefined));
             if (r !== undefined) melden(r ? 'Version gespeichert.' : 'Keine Änderungen seit der letzten Version.');
@@ -491,7 +510,7 @@ export function App() {
           </>
         ) : (
           <main className="mitte">
-            <Board aufgaben={aufgaben} settings={settings} onMeldung={melden} onDateienGeaendert={baumLaden} onPlanen={planen} />
+            <Board aufgaben={aufgaben} settings={settings} onMeldung={melden} onDateienGeaendert={dateienNeuLaden} onPlanen={planen} />
           </main>
         )}
 
@@ -530,6 +549,31 @@ export function App() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {eingabeDlg && (
+        <div className="modal-hintergrund" onClick={() => (eingabeDlg.fertig(null), setEingabeDlg(null))}>
+          <form
+            className="modal"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              eingabeDlg.fertig(eingabeDlg.wert);
+              setEingabeDlg(null);
+            }}
+          >
+            <h3>{eingabeDlg.titel}</h3>
+            <input autoFocus value={eingabeDlg.wert} onChange={(e) => setEingabeDlg({ ...eingabeDlg, wert: e.target.value })} onKeyDown={(e) => e.key === 'Escape' && (eingabeDlg.fertig(null), setEingabeDlg(null))} />
+            <div className="row">
+              <span className="grow" />
+              <button type="button" onClick={() => (eingabeDlg.fertig(null), setEingabeDlg(null))}>
+                Abbrechen
+              </button>
+              <button className="primary" type="submit">
+                OK
+              </button>
+            </div>
+          </form>
         </div>
       )}
       {einstellungen && <Einstellungen settings={settings} onSettings={setSettings} onSchliessen={() => setEinstellungen(false)} />}
