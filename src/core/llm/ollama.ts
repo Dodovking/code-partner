@@ -21,6 +21,11 @@ export class OllamaProvider implements LlmProvider {
       body.tools = opts.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } }));
     }
     if (opts.json) body.format = 'json';
+    if (/qwen3/i.test(this.model)) {
+      const msgs = body.messages as { role: string; content: string }[];
+      const last = [...msgs].reverse().find((m) => m.role === 'user');
+      if (last && !last.content.includes('/no_think')) last.content += '\n/no_think';
+    }
     let data: any;
     const stream = Boolean(opts.onToken && !opts.tools?.length);
     try {
@@ -67,6 +72,7 @@ export class OllamaProvider implements LlmProvider {
     const dec = new TextDecoder();
     let buf = '';
     let content = '';
+    let gesendet = 0;
     let last: any = {};
     for (;;) {
       const { done, value } = await reader.read();
@@ -82,7 +88,11 @@ export class OllamaProvider implements LlmProvider {
         const piece: string = ev.message?.content ?? '';
         if (piece) {
           content += piece;
-          opts.onToken?.(piece);
+          const sichtbar = content.replace(/<think>[\s\S]*?(<\/think>\s*|$)/g, '');
+          if (sichtbar.length > gesendet && !/^\s*<t?h?i?n?k?$/.test(sichtbar)) {
+            opts.onToken?.(sichtbar.slice(gesendet));
+            gesendet = sichtbar.length;
+          }
         }
         last = ev;
       }

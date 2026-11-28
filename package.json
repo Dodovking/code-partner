@@ -18,6 +18,7 @@
     "e2e": "tsx scripts/e2e-headless.ts"
   },
   "dependencies": {
+    "@tree-sitter-grammars/tree-sitter-lua": "^0.4.1",
     "sql.js": "^1.13.0",
     "tree-sitter-wasms": "^0.1.13",
     "web-tree-sitter": "^0.25.10"
@@ -37,5 +38,49 @@
     "typescript": "^5.9.3",
     "vite": "^8.3.6",
     "vitest": "^5.1.0"
+  },
+  "build": {
+    "appId": "de.dominik.codepartner",
+    "productName": "CodePartner",
+    "copyright": "© Dominik",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json",
+      "!node_modules/tree-sitter-wasms/out/!(tree-sitter-java.wasm|tree-sitter-python.wasm)"
+    ],
+    "asarUnpack": [
+      "node_modules/sql.js/dist/sql-wasm.wasm",
+      "node_modules/web-tree-sitter/*.wasm",
+      "node_modules/tree-sitter-wasms/out/*.wasm",
+      "node_modules/@tree-sitter-grammars/tree-sitter-lua/*.wasm"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "CodePartner-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "CodePartner",
+      "installerLanguages": [
+        "de_DE"
+      ],
+      "language": "1031"
+    }
   }
 }

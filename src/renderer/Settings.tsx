@@ -6,7 +6,7 @@ const EMPFOHLEN = [
   { model: 'qwen2.5-coder:1.5b', text: 'für graue Vorschläge (klein, schnell, ~1 GB)' },
   { model: 'qwen2.5-coder:7b', text: 'Chat & Aufgaben, ab 8 GB Grafikspeicher (~5 GB)' },
   { model: 'qwen2.5-coder:14b', text: 'Chat & Aufgaben, ab 12–16 GB Grafikspeicher (~9 GB)' },
-  { model: 'qwen3:4b', text: 'Chat & Aufgaben für schwächere Rechner (~2,5 GB)' },
+  { model: 'qwen3:4b-instruct', text: 'Chat & Aufgaben für schwächere Rechner (~2,5 GB)' },
 ];
 
 const KEY_LINKS: Record<string, string> = {

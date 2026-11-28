@@ -20,7 +20,7 @@ export const DEFAULT_PROVIDERS: ProviderConfig[] = [
 ];
 
 /** Bevorzugte lokale Modelle, falls installiert (gut im Programmieren, können Werkzeuge nutzen). */
-export const LOKALE_CHAT_MODELLE = ['qwen2.5-coder:32b', 'qwen3-coder:30b', 'qwen2.5-coder:14b', 'qwen3:14b', 'qwen2.5-coder:7b', 'qwen3:8b', 'qwen3:4b', 'qwen2.5-coder:3b'];
+export const LOKALE_CHAT_MODELLE = ['qwen2.5-coder:32b', 'qwen3-coder:30b', 'qwen2.5-coder:14b', 'qwen3:14b', 'qwen2.5-coder:7b', 'qwen3:8b', 'qwen3:4b-instruct', 'qwen2.5-coder:3b', 'qwen3:4b'];
 export const LOKALE_ERGAENZUNGS_MODELLE = ['qwen2.5-coder:1.5b', 'qwen2.5-coder:3b', 'qwen2.5-coder:7b', 'qwen2.5-coder:0.5b'];
 
 export function waehleModell(installiert: string[], bevorzugt: string[]): string | undefined {

@@ -17,7 +17,8 @@ async function init(): Promise<void> {
       const coreWasm = entpackt(require.resolve('web-tree-sitter/tree-sitter.wasm'));
       await Parser.init({ locateFile: () => coreWasm } as unknown as Parameters<typeof Parser.init>[0]);
       for (const l of ['java', 'python', 'lua'] as TsSprache[]) {
-        languages.set(l, await Language.load(entpackt(require.resolve(`tree-sitter-wasms/out/tree-sitter-${l}.wasm`))));
+        const datei = l === 'lua' ? '@tree-sitter-grammars/tree-sitter-lua/tree-sitter-lua.wasm' : `tree-sitter-wasms/out/tree-sitter-${l}.wasm`;
+        languages.set(l, await Language.load(entpackt(require.resolve(datei))));
       }
     })();
   }
@@ -84,7 +85,7 @@ export async function symbole(text: string, sprache: Sprache): Promise<Symbol[]>
   walk(tree.rootNode, (n) => {
     const t = n.type;
     const isClass = t === 'class_definition' || t === 'class_declaration' || t === 'interface_declaration' || t === 'enum_declaration';
-    const isFn = t === 'function_definition' || t === 'method_declaration' || t === 'function_definition_statement' || t === 'local_function_definition_statement';
+    const isFn = t === 'function_definition' || t === 'method_declaration' || t === 'function_declaration';
     if (isClass || isFn) {
       const nameNode = n.childForFieldName('name');
       if (nameNode) {
@@ -104,35 +105,26 @@ export async function luaGlobale(text: string): Promise<{ name: string; zeile: n
   if (!tree) return [];
   const lokal = new Set<string>();
   const zuweisungen: { name: string; zeile: number; spalte: number }[] = [];
+  const namen = (liste: Node | null | undefined) => (liste?.namedChildren ?? []).filter((c): c is Node => c?.type === 'identifier');
   walk(tree.rootNode, (n) => {
-    if (n.type === 'local_variable_declaration') {
-      for (const v of n.descendantsOfType('variable')) {
-        if (v && v.parent?.type === 'variable_list' && v.parent.parent?.id === n.id) {
-          const name = v.childForFieldName('name');
-          if (name && !v.childForFieldName('table')) lokal.add(name.text);
-        }
-      }
+    if (n.type === 'variable_declaration') {
+      const liste = n.namedChildren.find((c) => c?.type === 'variable_list') ?? n.namedChildren.find((c) => c?.type === 'assignment_statement')?.namedChildren.find((c) => c?.type === 'variable_list');
+      for (const v of namen(liste)) lokal.add(v.text);
+      const direkt = n.namedChildren.filter((c) => c?.type === 'identifier');
+      for (const v of direkt) if (v) lokal.add(v.text);
     }
-    if (n.type === 'local_function_definition_statement') {
+    if (n.type === 'function_declaration' && n.text.startsWith('local')) {
       const name = n.childForFieldName('name');
       if (name) lokal.add(name.text);
     }
-    if (n.type === 'parameter_list' || n.type === 'parameters') {
-      for (const c of n.namedChildren) if (c && c.type === 'identifier') lokal.add(c.text);
+    if (n.type === 'parameters') for (const v of namen(n)) lokal.add(v.text);
+    if (n.type === 'for_numeric_clause') {
+      const name = n.childForFieldName('name');
+      if (name) lokal.add(name.text);
     }
-    if (n.type === 'for_numeric_statement' || n.type === 'for_generic_statement') {
-      for (const c of n.namedChildren) if (c && c.type === 'identifier') lokal.add(c.text);
-      const vl = n.namedChildren.find((c) => c?.type === 'variable_list');
-      if (vl) for (const v of vl.descendantsOfType('identifier')) if (v) lokal.add(v.text);
-    }
-    if (n.type === 'variable_assignment') {
-      const list = n.namedChildren.find((c) => c?.type === 'variable_list');
-      for (const v of list?.namedChildren ?? []) {
-        if (v && v.type === 'variable' && !v.childForFieldName('table')) {
-          const name = v.childForFieldName('name');
-          if (name) zuweisungen.push({ name: name.text, zeile: name.startPosition.row + 1, spalte: name.startPosition.column + 1 });
-        }
-      }
+    if (n.type === 'for_generic_clause') for (const v of namen(n.namedChildren.find((c) => c?.type === 'variable_list'))) lokal.add(v.text);
+    if (n.type === 'assignment_statement' && n.parent?.type !== 'variable_declaration') {
+      for (const v of namen(n.namedChildren.find((c) => c?.type === 'variable_list'))) zuweisungen.push({ name: v.text, zeile: v.startPosition.row + 1, spalte: v.startPosition.column + 1 });
     }
   });
   tree.delete();
