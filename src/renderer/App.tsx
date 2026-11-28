@@ -140,6 +140,7 @@ export function App() {
   const projektLaden = useCallback(
     async (p: ProjektInfo | null) => {
       if (!p) return;
+      setEingabeDlg((d) => (d?.fertig(null), null));
       for (const t of tabsRef.current) modellSchliessen(t.datei);
       setProjekt(p);
       setTabs([]);
