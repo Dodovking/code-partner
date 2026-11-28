@@ -1,7 +1,7 @@
 {
   "name": "code-partner",
   "productName": "CodePartner",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Gemeinsamer Coding-Assistent für Java, Python, Lua und SQL: Editor, Assistenten-Panel und Aufgaben-Board.",
   "author": "Dominik",
   "license": "MIT",
