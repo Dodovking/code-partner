@@ -31,6 +31,8 @@ export function Terminal({ vorgabe }: { vorgabe: { befehl: string; n: number } |
   const [verlauf, setVerlauf] = useState<string[]>([]);
   const [vi, setVi] = useState(-1);
   const pre = useRef<HTMLPreElement>(null);
+  const eingabeFeld = useRef<HTMLInputElement>(null);
+  const lauf = useRef<Promise<void> | null>(null);
 
   useEffect(
     () =>
@@ -44,7 +46,13 @@ export function Terminal({ vorgabe }: { vorgabe: { befehl: string; n: number } |
   }, [ausgabe]);
 
   const ausfuehren = async (b: string) => {
-    if (!b.trim() || laeuft) return;
+    if (!b.trim() || lauf.current) return;
+    const p = ausfuehrenIntern(b);
+    lauf.current = p;
+    await p.finally(() => (lauf.current = null));
+  };
+
+  const ausfuehrenIntern = async (b: string) => {
     setVerlauf((v) => [b, ...v.filter((x) => x !== b)].slice(0, 50));
     setVi(-1);
     setBefehl('');
@@ -65,26 +73,43 @@ export function Terminal({ vorgabe }: { vorgabe: { befehl: string; n: number } |
     }
   };
 
+  const senden = async (text: string) => {
+    setBefehl('');
+    setAusgabe((a) => `${a}${text}\n`);
+    if (!(await api.eingabe(text))) setAusgabe((a) => `${a}(Das Programm nimmt keine Eingaben mehr an.)\n`);
+  };
+
   useEffect(() => {
-    if (vorgabe) void ausfuehren(vorgabe.befehl);
+    if (!vorgabe) return;
+    void (async () => {
+      if (lauf.current) {
+        await api.befehlStopp();
+        await lauf.current;
+      }
+      await ausfuehren(vorgabe.befehl);
+    })();
+    eingabeFeld.current?.focus();
   }, [vorgabe?.n]);
 
   return (
     <div className="terminal">
-      <pre ref={pre}>{ausgabe || 'Befehle laufen im Projektordner. Kritische Befehle (Löschen, Installieren, git push …) fragen vorher nach.'}</pre>
+      <pre ref={pre}>{ausgabe || '„▶ Starten“ oben (oder F5) führt dein Programm aus, die Ausgabe erscheint hier. Du kannst auch eigene Befehle eingeben, sie laufen im Projektordner. Kritische Befehle (Löschen, Installieren, git push …) fragen vorher nach.'}</pre>
       <form
         className="row"
         onSubmit={(e) => {
           e.preventDefault();
-          void ausfuehren(befehl);
+          if (laeuft) void senden(befehl);
+          else void ausfuehren(befehl);
         }}
       >
-        <span className="prompt">&gt;</span>
+        <span className="prompt">{laeuft ? '⌨' : '>'}</span>
         <input
+          ref={eingabeFeld}
           className="grow mono"
           value={befehl}
           onChange={(e) => setBefehl(e.target.value)}
           onKeyDown={(e) => {
+            if (laeuft) return;
             if (e.key === 'ArrowUp' && verlauf.length) {
               const n = Math.min(vi + 1, verlauf.length - 1);
               setVi(n);
@@ -95,12 +120,15 @@ export function Terminal({ vorgabe }: { vorgabe: { befehl: string; n: number } |
               setBefehl(n >= 0 ? verlauf[n] : '');
             }
           }}
-          placeholder="z. B. python main.py · mvn test · lua script.lua"
+          placeholder={laeuft ? 'Eingabe für das laufende Programm, Enter sendet' : 'z. B. python main.py · mvn test · lua script.lua'}
         />
         {laeuft ? (
-          <button type="button" className="danger" onClick={() => api.befehlStopp()}>
-            Stopp
-          </button>
+          <>
+            <button>Senden</button>
+            <button type="button" className="danger" onClick={() => api.befehlStopp()}>
+              Stopp
+            </button>
+          </>
         ) : (
           <button>Ausführen</button>
         )}

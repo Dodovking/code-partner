@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Aufgabe, Befund, ChatNachricht, DateiEintrag, Gedaechtnis, Settings, Vorschlag } from '../core/shared';
+import { START_SPRACHEN, type Aufgabe, type Befund, type ChatNachricht, type DateiEintrag, type Gedaechtnis, type Settings, type StartSprache, type Vorschlag } from '../core/shared';
 import { api, type Aktion, type ChatKontext, type ProjektInfo, type Version } from './api';
 import { Board } from './Board';
 import { Chat } from './Chat';
@@ -56,29 +56,89 @@ function dateiIcon(name: string): string {
   return ({ java: '☕', py: '🐍', lua: '🌙', sql: '🗄', md: '📝', json: '{}', xml: '‹›' } as Record<string, string>)[ext ?? ''] ?? '📄';
 }
 
-function Start({ settings, onOeffnen, onWaehlen, onNeu }: { settings: Settings; onOeffnen: (r: string) => void; onWaehlen: () => void; onNeu: () => void }) {
+function Start({ onOeffnen, onWaehlen, onDatei, onAnlegen, onMeldung }: { onOeffnen: (r: string) => void; onWaehlen: () => void; onDatei: () => void; onAnlegen: (name: string, sprache: StartSprache) => Promise<void>; onMeldung: (t: string) => void }) {
+  const [liste, setListe] = useState<{ ordner: string; projekte: { root: string; name: string; geaendert: number }[] } | null>(null);
+  const [neu, setNeu] = useState(false);
+  const [name, setName] = useState('');
+  const [sprache, setSprache] = useState<StartSprache>('python');
+  const [laeuft, setLaeuft] = useState(false);
+
+  useEffect(() => {
+    void api.projekteListe().then(setListe).catch((e) => onMeldung(fehlerText(e)));
+  }, []);
+
+  const anlegen = async () => {
+    setLaeuft(true);
+    try {
+      await onAnlegen(name, sprache);
+    } catch (e) {
+      onMeldung(fehlerText(e));
+    } finally {
+      setLaeuft(false);
+    }
+  };
+
   return (
     <div className="start">
       <div className="start-karte">
         <div className="logo gross">CP</div>
         <h1>CodePartner</h1>
-        <p className="muted">Dein gemeinsamer Coding-Assistent für Java, Python, Lua und SQL.</p>
-        <button className="primary big" onClick={onWaehlen}>
-          Projektordner öffnen …
-        </button>
-        <button className="big" onClick={onNeu}>
-          Neues Projekt anlegen …
-        </button>
-        {settings.letzteProjekte.length > 0 && (
-          <div className="zuletzt">
-            <div className="side-label">Zuletzt geöffnet</div>
-            {settings.letzteProjekte.map((p) => (
-              <button key={p} className="ghost wide" onClick={() => onOeffnen(p)}>
-                <b>{p.split(/[\\/]/).pop()}</b> <span className="muted small">{p}</span>
+        <p className="muted">Code schreiben, starten und mit der KI verbessern: Java, Python, Lua und SQL.</p>
+        {neu ? (
+          <form
+            className="neu-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void anlegen();
+            }}
+          >
+            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Name des Projekts, z. B. Taschenrechner" />
+            <div className="row sprachen">
+              {START_SPRACHEN.map((s) => (
+                <button type="button" key={s.id} className={`soft ${sprache === s.id ? 'active' : ''}`} onClick={() => setSprache(s.id)}>
+                  {s.label}
+                </button>
+              ))}
+            </div>
+            <div className="row">
+              <button className="primary big grow" disabled={!name.trim() || laeuft}>
+                Projekt anlegen
               </button>
-            ))}
-          </div>
+              <button type="button" className="big" onClick={() => setNeu(false)}>
+                Abbrechen
+              </button>
+            </div>
+            {liste && <p className="small muted">Wird gespeichert in {liste.ordner}</p>}
+          </form>
+        ) : (
+          <>
+            <button className="primary big" onClick={() => setNeu(true)}>
+              + Neues Projekt
+            </button>
+            <div className="row">
+              <button className="big grow" onClick={onDatei}>
+                Datei öffnen …
+              </button>
+              <button className="big grow" onClick={onWaehlen}>
+                Ordner öffnen …
+              </button>
+            </div>
+          </>
         )}
+        <div className="zuletzt">
+          <div className="row">
+            <div className="side-label grow">Meine Projekte</div>
+            <button className="link small" onClick={() => api.projekteOrdnerZeigen()}>
+              Im Explorer zeigen
+            </button>
+          </div>
+          {liste && !liste.projekte.length && <p className="small muted">Noch keine Projekte. Leg oben eins an.</p>}
+          {liste?.projekte.map((p) => (
+            <button key={p.root} className="ghost wide projekt-zeile" onClick={() => onOeffnen(p.root)}>
+              <b>{p.name}</b> <span className="muted small einzeilig">{p.root}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -137,8 +197,8 @@ export function App() {
   }, [baumLaden]);
 
   const projektWechseln = async () => {
-    if (tabsRef.current.some((t) => t.dirty) && !(await api.bestaetigen('Es gibt ungespeicherte Änderungen. Trotzdem ein anderes Projekt öffnen? Die Änderungen gehen verloren.'))) return;
-    api.projektWaehlen().then(projektLaden).catch((e) => melden(fehlerText(e)));
+    if (tabsRef.current.some((t) => t.dirty) && !(await api.bestaetigen('Es gibt ungespeicherte Änderungen. Trotzdem zur Projektübersicht wechseln? Die Änderungen gehen verloren.'))) return;
+    setProjekt(null);
   };
 
   const projektLaden = useCallback(
@@ -148,6 +208,8 @@ export function App() {
       for (const t of tabsRef.current) modellSchliessen(t.datei);
       setProjekt(p);
       setTabs([]);
+      setTerminalVorgabe(null);
+      setSqlVorgabe(null);
       setAktiv(null);
       setBefunde({});
       setAnsicht('editor');
@@ -210,6 +272,39 @@ export function App() {
     const b = await gruendlichPruefen(datei, settings?.kiPruefungBeimSpeichern ?? false);
     if (b.length) setBefunde((x) => ({ ...x, [datei]: b }));
   };
+
+  const starten = async () => {
+    if (!projekt || ansicht !== 'editor') return;
+    try {
+      for (const t of tabsRef.current) {
+        const m = modell(t.datei);
+        if (t.dirty && m) await api.schreiben(t.datei, m.getValue());
+      }
+      setTabs((t) => t.map((x) => ({ ...x, dirty: false })));
+      const plan = await api.startPlan(aktiv ?? undefined);
+      if (plan.art === 'sql') {
+        const sql = modell(plan.datei)?.getValue() ?? (await api.lesen(plan.datei));
+        setUnten('sql');
+        setSqlVorgabe({ sql, n: Date.now() });
+      } else {
+        setUnten('terminal');
+        setTerminalVorgabe({ befehl: plan.befehl, n: Date.now() });
+      }
+    } catch (e) {
+      melden(fehlerText(e));
+    }
+  };
+  const startenRef = useRef(starten);
+  startenRef.current = starten;
+  useEffect(() => {
+    const taste = (e: KeyboardEvent) => {
+      if (e.key !== 'F5') return;
+      e.preventDefault();
+      void startenRef.current();
+    };
+    window.addEventListener('keydown', taste);
+    return () => window.removeEventListener('keydown', taste);
+  }, []);
 
   const schliessen = async (datei: string) => {
     const t = tabs.find((x) => x.datei === datei);
@@ -341,18 +436,33 @@ export function App() {
     return (
       <>
       <Start
-        settings={settings}
         onWaehlen={() => api.projektWaehlen().then(projektLaden).catch((e) => melden(fehlerText(e)))}
-        onNeu={() =>
+        onDatei={() =>
           api
-            .projektNeu()
-            .then(async (p) => {
-              await projektLaden(p);
-              if (p?.beispiel) await oeffnen('main.py');
+            .dateiWaehlen()
+            .then(async (r) => {
+              if (!r) return;
+              await projektLaden(r.projekt);
+              await oeffnen(r.datei);
             })
             .catch((e) => melden(fehlerText(e)))
         }
-        onOeffnen={(r) => api.projektOeffnen(r).then(projektLaden).catch((e) => melden(fehlerText(e)))}
+        onAnlegen={async (name, sprache) => {
+          const r = await api.projektAnlegen(name, sprache);
+          await projektLaden(r.projekt);
+          await oeffnen(r.datei);
+        }}
+        onMeldung={melden}
+        onOeffnen={(r) =>
+          api
+            .projektOeffnen(r)
+            .then(async (p) => {
+              await projektLaden(p);
+              const plan = await api.startPlan().catch(() => null);
+              if (plan) await oeffnen(plan.datei);
+            })
+            .catch((e) => melden(fehlerText(e)))
+        }
       />
       {meldungsListe}
       </>
@@ -368,7 +478,7 @@ export function App() {
         <div className="brand">
           <span className="logo">CP</span> CodePartner
         </div>
-        <button className="ghost projektname" title={projekt.root} onClick={projektWechseln}>
+        <button className="ghost projektname" title={`${projekt.root}\nKlicken: zur Projektübersicht`} onClick={projektWechseln}>
           📂 {projekt.name}
         </button>
         <div className="umschalter">
@@ -380,6 +490,9 @@ export function App() {
             {aufgaben.some((a) => a.status === 'laeuft') && <span className="laeuft-punkt" />}
           </button>
         </div>
+        <button className="primary" title="Programm ausführen (F5). Startet die offene Datei oder die Hauptdatei des Projekts." onClick={() => void starten()}>
+          ▶ Starten
+        </button>
         <span className="grow" />
         <label className="mini-schalter" title="Der Assistent erklärt seine Vorschläge">
           <input type="checkbox" checked={settings.lernmodus} onChange={async (e) => setSettings(await api.settingsSetzen({ lernmodus: e.target.checked }))} /> Lernmodus
@@ -512,7 +625,7 @@ export function App() {
                     <button className="primary" onClick={() => void neueDatei(false)}>
                       Neue Datei anlegen …
                     </button>
-                    <p className="small muted">Strg+S speichern · Tab übernimmt graue Vorschläge · Strg+I Frage zur Auswahl · Strg+Umschalt+E erklären · Strg+. Schnellkorrektur</p>
+                    <p className="small muted">F5 startet das Programm · Strg+S speichern · Tab übernimmt graue Vorschläge · Strg+I Frage zur Auswahl · Strg+Umschalt+E erklären · Strg+. Schnellkorrektur</p>
                   </div>
                 )}
               </div>
@@ -520,7 +633,7 @@ export function App() {
                 <div className="unten-reiter">
                   {(['probleme', 'terminal', 'sql'] as UntenReiter[]).map((r) => (
                     <button key={r} className={`ghost ${unten === r ? 'active' : ''}`} onClick={() => setUnten(unten === r ? null : r)}>
-                      {r === 'probleme' ? `Probleme${anzahlProbleme ? ` (${anzahlProbleme})` : ''}` : r === 'terminal' ? 'Terminal' : 'SQL-Test'}
+                      {r === 'probleme' ? `Probleme${anzahlProbleme ? ` (${anzahlProbleme})` : ''}` : r === 'terminal' ? 'Ausgabe / Terminal' : 'SQL-Test'}
                     </button>
                   ))}
                 </div>

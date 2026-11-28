@@ -2,6 +2,15 @@
 
 export type Sprache = 'java' | 'python' | 'lua' | 'sql' | 'andere';
 
+export type StartSprache = 'python' | 'lua' | 'java' | 'sql';
+export const START_SPRACHEN: { id: StartSprache; label: string }[] = [
+  { id: 'python', label: 'Python' },
+  { id: 'lua', label: 'Lua' },
+  { id: 'java', label: 'Java' },
+  { id: 'sql', label: 'SQL' },
+];
+export type StartPlan = { art: 'befehl'; datei: string; befehl: string } | { art: 'sql'; datei: string };
+
 export type ProviderType = 'ollama' | 'openai' | 'anthropic';
 
 export interface ProviderConfig {

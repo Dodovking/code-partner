@@ -34,9 +34,13 @@ if (Hat 'ollama') {
   ollama pull $chat
 } else { Write-Warning 'Ollama nicht gefunden – Modelle kannst du später in CodePartner unter Einstellungen laden.' }
 
-Schritt 'Optional: Python und Java für Tests'
-if (-not (Hat 'python') -and -not (Hat 'py')) { Write-Host 'Python fehlt (für pytest). Installation: winget install Python.Python.3.12' }
-if (-not (Hat 'java')) { Write-Host 'Java fehlt (für Maven/Gradle-Tests). Installation: winget install EclipseAdoptium.Temurin.21.JDK' }
+Schritt 'Python prüfen (zum Starten deiner Programme)'
+$py = Get-Command python -ErrorAction SilentlyContinue
+if ($py -and $py.Source -notlike '*WindowsApps*') { Write-Host 'Python ist vorhanden.' } else { WingetInstall 'Python.Python.3.12' 'Python' }
+
+Schritt 'Optional: Java und Lua'
+if (-not (Hat 'java')) { Write-Host 'Java fehlt. Installation: winget install EclipseAdoptium.Temurin.21.JDK' }
+if (-not (Hat 'lua')) { Write-Host 'Lua fehlt. Installation: winget install DEVCOM.Lua' }
 
 Schritt 'CodePartner herunterladen'
 $rel = Invoke-RestMethod 'https://api.github.com/repos/Dodovking/code-partner/releases/latest' -Headers @{ 'User-Agent' = 'CodePartner-Installer' }
