@@ -124,6 +124,7 @@ export function App() {
   /** Nach Übernahme/Rücknahme: Dateibaum und offene Tabs vom Datenträger neu laden. */
   const dateienNeuLaden = useCallback(async () => {
     await baumLaden();
+    void api.versionen().then(setVersionen).catch(() => undefined);
     for (const t of tabsRef.current) {
       const neu = await api.lesen(t.datei).catch(() => null);
       if (neu === null || neu === modell(t.datei)?.getValue()) continue;
@@ -132,8 +133,8 @@ export function App() {
     }
   }, [baumLaden]);
 
-  const projektWechseln = () => {
-    if (tabsRef.current.some((t) => t.dirty) && !confirm('Es gibt ungespeicherte Änderungen. Trotzdem ein anderes Projekt öffnen? Die Änderungen gehen verloren.')) return;
+  const projektWechseln = async () => {
+    if (tabsRef.current.some((t) => t.dirty) && !(await api.bestaetigen('Es gibt ungespeicherte Änderungen. Trotzdem ein anderes Projekt öffnen? Die Änderungen gehen verloren.'))) return;
     api.projektWaehlen().then(projektLaden).catch((e) => melden(fehlerText(e)));
   };
 
@@ -207,9 +208,9 @@ export function App() {
     if (b.length) setBefunde((x) => ({ ...x, [datei]: b }));
   };
 
-  const schliessen = (datei: string) => {
+  const schliessen = async (datei: string) => {
     const t = tabs.find((x) => x.datei === datei);
-    if (t?.dirty && !confirm(`${datei} hat ungespeicherte Änderungen. Trotzdem schließen?`)) return;
+    if (t?.dirty && !(await api.bestaetigen(`${datei} hat ungespeicherte Änderungen. Trotzdem schließen?`))) return;
     modellSchliessen(datei);
     const rest = tabs.filter((x) => x.datei !== datei);
     setTabs(rest);
@@ -249,7 +250,7 @@ export function App() {
       if (was === 'verwerfen') await api.vorschlagVerwerfen(n.id, v.id);
       else {
         const aktuell = modell(v.datei);
-        if (aktuell && aktuell.getValue().replace(/\r\n/g, '\n') !== v.alt && !v.neueDatei && !confirm(`${v.datei} wurde seit dem Vorschlag verändert. Trotzdem übernehmen (deine neueren Änderungen werden überschrieben, Strg+Z stellt sie wieder her)?`)) return;
+        if (aktuell && aktuell.getValue().replace(/\r\n/g, '\n') !== v.alt && !v.neueDatei && !(await api.bestaetigen(`${v.datei} wurde seit dem Vorschlag verändert. Trotzdem übernehmen (deine neueren Änderungen werden überschrieben, Strg+Z stellt sie wieder her)?`))) return;
         await api.vorschlagUebernehmen(n.id, v.id, inhalt);
         if (v.neueDatei) void baumLaden();
         await oeffnen(v.datei);
