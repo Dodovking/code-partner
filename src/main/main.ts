@@ -126,10 +126,23 @@ function fenster(): void {
 function ipc(): void {
   const h = (ch: string, fn: (...a: any[]) => unknown) => ipcMain.handle(ch, (_e, ...a) => fn(...a));
 
+  h('bestaetigen', async (frage: string) => {
+    const r = await dialog.showMessageBox(win!, { type: 'question', buttons: ['OK', 'Abbrechen'], defaultId: 0, cancelId: 1, title: 'CodePartner', message: String(frage) });
+    return r.response === 0;
+  });
+
   // Projekt & Dateien
   h('projekt:waehlen', async () => {
     const r = await dialog.showOpenDialog(win!, { title: 'Projektordner öffnen', properties: ['openDirectory', 'createDirectory'] });
     return r.canceled ? null : projektOeffnen(r.filePaths[0]);
+  });
+  h('projekt:neu', async () => {
+    const r = await dialog.showOpenDialog(win!, { title: 'Ordner für das neue Projekt wählen oder anlegen', buttonLabel: 'Hier anlegen', properties: ['openDirectory', 'createDirectory'] });
+    if (r.canceled) return null;
+    const root = r.filePaths[0];
+    const beispiel = !fs.readdirSync(root).some((n) => !n.startsWith('.'));
+    if (beispiel) fs.writeFileSync(path.join(root, 'main.py'), 'def begruessen(name):\n    return f"Hallo, {name}!"\n\n\nif __name__ == "__main__":\n    print(begruessen("Welt"))\n');
+    return { ...(await projektOeffnen(root)), beispiel };
   });
   h('projekt:oeffnen', (root: string) => projektOeffnen(root));
   h('projekt:aktuell', () => (platz ? { root: platz.root, name: path.basename(platz.root) } : null));

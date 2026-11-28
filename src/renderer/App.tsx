@@ -56,7 +56,7 @@ function dateiIcon(name: string): string {
   return ({ java: '☕', py: '🐍', lua: '🌙', sql: '🗄', md: '📝', json: '{}', xml: '‹›' } as Record<string, string>)[ext ?? ''] ?? '📄';
 }
 
-function Start({ settings, onOeffnen, onWaehlen }: { settings: Settings; onOeffnen: (r: string) => void; onWaehlen: () => void }) {
+function Start({ settings, onOeffnen, onWaehlen, onNeu }: { settings: Settings; onOeffnen: (r: string) => void; onWaehlen: () => void; onNeu: () => void }) {
   return (
     <div className="start">
       <div className="start-karte">
@@ -65,6 +65,9 @@ function Start({ settings, onOeffnen, onWaehlen }: { settings: Settings; onOeffn
         <p className="muted">Dein gemeinsamer Coding-Assistent für Java, Python, Lua und SQL.</p>
         <button className="primary big" onClick={onWaehlen}>
           Projektordner öffnen …
+        </button>
+        <button className="big" onClick={onNeu}>
+          Neues Projekt anlegen …
         </button>
         {settings.letzteProjekte.length > 0 && (
           <div className="zuletzt">
@@ -124,6 +127,7 @@ export function App() {
   /** Nach Übernahme/Rücknahme: Dateibaum und offene Tabs vom Datenträger neu laden. */
   const dateienNeuLaden = useCallback(async () => {
     await baumLaden();
+    void api.versionen().then(setVersionen).catch(() => undefined);
     for (const t of tabsRef.current) {
       const neu = await api.lesen(t.datei).catch(() => null);
       if (neu === null || neu === modell(t.datei)?.getValue()) continue;
@@ -132,8 +136,8 @@ export function App() {
     }
   }, [baumLaden]);
 
-  const projektWechseln = () => {
-    if (tabsRef.current.some((t) => t.dirty) && !confirm('Es gibt ungespeicherte Änderungen. Trotzdem ein anderes Projekt öffnen? Die Änderungen gehen verloren.')) return;
+  const projektWechseln = async () => {
+    if (tabsRef.current.some((t) => t.dirty) && !(await api.bestaetigen('Es gibt ungespeicherte Änderungen. Trotzdem ein anderes Projekt öffnen? Die Änderungen gehen verloren.'))) return;
     api.projektWaehlen().then(projektLaden).catch((e) => melden(fehlerText(e)));
   };
 
@@ -207,9 +211,9 @@ export function App() {
     if (b.length) setBefunde((x) => ({ ...x, [datei]: b }));
   };
 
-  const schliessen = (datei: string) => {
+  const schliessen = async (datei: string) => {
     const t = tabs.find((x) => x.datei === datei);
-    if (t?.dirty && !confirm(`${datei} hat ungespeicherte Änderungen. Trotzdem schließen?`)) return;
+    if (t?.dirty && !(await api.bestaetigen(`${datei} hat ungespeicherte Änderungen. Trotzdem schließen?`))) return;
     modellSchliessen(datei);
     const rest = tabs.filter((x) => x.datei !== datei);
     setTabs(rest);
@@ -249,7 +253,7 @@ export function App() {
       if (was === 'verwerfen') await api.vorschlagVerwerfen(n.id, v.id);
       else {
         const aktuell = modell(v.datei);
-        if (aktuell && aktuell.getValue().replace(/\r\n/g, '\n') !== v.alt && !v.neueDatei && !confirm(`${v.datei} wurde seit dem Vorschlag verändert. Trotzdem übernehmen (deine neueren Änderungen werden überschrieben, Strg+Z stellt sie wieder her)?`)) return;
+        if (aktuell && aktuell.getValue().replace(/\r\n/g, '\n') !== v.alt && !v.neueDatei && !(await api.bestaetigen(`${v.datei} wurde seit dem Vorschlag verändert. Trotzdem übernehmen (deine neueren Änderungen werden überschrieben, Strg+Z stellt sie wieder her)?`))) return;
         await api.vorschlagUebernehmen(n.id, v.id, inhalt);
         if (v.neueDatei) void baumLaden();
         await oeffnen(v.datei);
@@ -322,14 +326,36 @@ export function App() {
     if (seite === 'versionen' && projekt) void api.versionen().then(setVersionen);
   }, [seite, projekt, aufgaben.filter((a) => a.status === 'fertig').length]);
 
+  const meldungsListe = (
+    <div className="meldungen">
+      {meldungen.map((m) => (
+        <div key={m.id} className="meldung" onClick={() => setMeldungen((x) => x.filter((y) => y.id !== m.id))}>
+          {m.text}
+        </div>
+      ))}
+    </div>
+  );
+
   if (!settings) return <div className="laden">CodePartner startet …</div>;
   if (!projekt)
     return (
+      <>
       <Start
         settings={settings}
         onWaehlen={() => api.projektWaehlen().then(projektLaden).catch((e) => melden(fehlerText(e)))}
+        onNeu={() =>
+          api
+            .projektNeu()
+            .then(async (p) => {
+              await projektLaden(p);
+              if (p?.beispiel) await oeffnen('main.py');
+            })
+            .catch((e) => melden(fehlerText(e)))
+        }
         onOeffnen={(r) => api.projektOeffnen(r).then(projektLaden).catch((e) => melden(fehlerText(e)))}
       />
+      {meldungsListe}
+      </>
     );
 
   const aktivTab = tabs.find((t) => t.datei === aktiv);
@@ -482,7 +508,10 @@ export function App() {
                   />
                 ) : (
                   <div className="editor-leer">
-                    <p>Öffne links eine Datei.</p>
+                    {baum.length ? <p>Öffne links eine Datei.</p> : <p>Der Ordner ist noch leer.</p>}
+                    <button className="primary" onClick={() => void neueDatei(false)}>
+                      Neue Datei anlegen …
+                    </button>
                     <p className="small muted">Strg+S speichern · Tab übernimmt graue Vorschläge · Strg+I Frage zur Auswahl · Strg+Umschalt+E erklären · Strg+. Schnellkorrektur</p>
                   </div>
                 )}
@@ -578,13 +607,7 @@ export function App() {
         </div>
       )}
       {einstellungen && <Einstellungen settings={settings} onSettings={setSettings} onSchliessen={() => setEinstellungen(false)} />}
-      <div className="meldungen">
-        {meldungen.map((m) => (
-          <div key={m.id} className="meldung" onClick={() => setMeldungen((x) => x.filter((y) => y.id !== m.id))}>
-            {m.text}
-          </div>
-        ))}
-      </div>
+      {meldungsListe}
     </div>
   );
 }

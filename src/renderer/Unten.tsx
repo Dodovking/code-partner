@@ -53,7 +53,7 @@ export function Terminal({ vorgabe }: { vorgabe: { befehl: string; n: number } |
     try {
       let r = await api.befehl(b, false);
       if (r.abgelehnt) {
-        if (!confirm(`Achtung: ${r.grund}\n\n${b}\n\nWirklich ausführen?`)) {
+        if (!(await api.bestaetigen(`Achtung: ${r.grund}\n\n${b}\n\nWirklich ausführen?`))) {
           setAusgabe((a) => `${a}(nicht ausgeführt)\n`);
           return;
         }
@@ -131,7 +131,7 @@ export function SqlTest({ vorgabe, datei }: { vorgabe: { sql: string; n: number 
     try {
       const r = await api.sqlTesten(text, datei, db || undefined, bestaetigt);
       if (!r.ok && r.kritisch.length && !bestaetigt) {
-        if (confirm(`Diese Anweisungen sind kritisch:\n${r.kritisch.join('\n')}\n\nAuf der Test-Kopie ausführen? (Echte Daten bleiben unberührt.)`)) return testen(text, true);
+        if (await api.bestaetigen(`Diese Anweisungen sind kritisch:\n${r.kritisch.join('\n')}\n\nAuf der Test-Kopie ausführen? (Echte Daten bleiben unberührt.)`)) return testen(text, true);
       }
       setErg(r);
     } finally {
