@@ -126,6 +126,11 @@ function fenster(): void {
 function ipc(): void {
   const h = (ch: string, fn: (...a: any[]) => unknown) => ipcMain.handle(ch, (_e, ...a) => fn(...a));
 
+  h('bestaetigen', async (frage: string) => {
+    const r = await dialog.showMessageBox(win!, { type: 'question', buttons: ['OK', 'Abbrechen'], defaultId: 0, cancelId: 1, title: 'CodePartner', message: String(frage) });
+    return r.response === 0;
+  });
+
   // Projekt & Dateien
   h('projekt:waehlen', async () => {
     const r = await dialog.showOpenDialog(win!, { title: 'Projektordner öffnen', properties: ['openDirectory', 'createDirectory'] });

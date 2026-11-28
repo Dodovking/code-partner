@@ -147,7 +147,7 @@ function Detail({ a, settings, onMeldung, onDateienGeaendert }: { a: Aufgabe; se
         <button
           className="ghost"
           title="Aufgabe entfernen"
-          onClick={() => confirm(`Aufgabe „${a.titel}“ entfernen?${a.status !== 'fertig' ? ' Die Änderungen der Arbeitskopie gehen verloren.' : ''}`) && mach(() => api.aufgabeLoeschen(a.id))}
+          onClick={async () => (await api.bestaetigen(`Aufgabe „${a.titel}“ entfernen?${a.status !== 'fertig' ? ' Die Änderungen der Arbeitskopie gehen verloren.' : ''}`)) && mach(() => api.aufgabeLoeschen(a.id))}
         >
           🗑
         </button>
@@ -261,7 +261,7 @@ function Detail({ a, settings, onMeldung, onDateienGeaendert }: { a: Aufgabe; se
               {a.status === 'fertig' && a.mergeCommit && !(a as any).zurueckgenommen && (
                 <div className="row">
                   <span className="ok grow">✔ Übernommen in deinen Code.</span>
-                  <button onClick={() => confirm('Die Übernahme zurücknehmen? (Wird als neue Version gespeichert.)') && mach(async () => (await api.zuruecknehmen(a.id), onDateienGeaendert()))}>Zurücknehmen</button>
+                  <button onClick={async () => (await api.bestaetigen('Die Übernahme zurücknehmen? (Wird als neue Version gespeichert.)')) && mach(async () => (await api.zuruecknehmen(a.id), onDateienGeaendert()))}>Zurücknehmen</button>
                 </div>
               )}
               {(a as any).zurueckgenommen && <p className="muted">Übernahme wurde zurückgenommen.</p>}

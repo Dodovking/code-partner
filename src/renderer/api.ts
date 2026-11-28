@@ -45,6 +45,7 @@ const b = () => window.codepartner;
 const i = <T,>(ch: string, ...a: unknown[]): Promise<T> => b().invoke(ch, ...a);
 
 export const api = {
+  bestaetigen: (frage: string) => i<boolean>('bestaetigen', frage),
   projektWaehlen: () => i<ProjektInfo | null>('projekt:waehlen'),
   projektOeffnen: (root: string) => i<ProjektInfo>('projekt:oeffnen', root),
   projektAktuell: () => i<ProjektInfo | null>('projekt:aktuell'),
