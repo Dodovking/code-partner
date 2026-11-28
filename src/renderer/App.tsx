@@ -393,11 +393,10 @@ export function App() {
     if (!nach || nach === pfad) return;
     try {
       await api.umbenennen(pfad, nach);
-      if (modell(pfad)) {
-        modellUmbenennen(pfad, nach);
-        setTabs((t) => t.map((x) => (x.datei === pfad ? { ...x, datei: nach } : x)));
-        if (aktiv === pfad) setAktiv(nach);
-      }
+      const neu = (d: string) => (d === pfad ? nach : d.startsWith(`${pfad}/`) ? nach + d.slice(pfad.length) : d);
+      for (const t of tabsRef.current) if (neu(t.datei) !== t.datei) modellUmbenennen(t.datei, neu(t.datei));
+      setTabs((t) => t.map((x) => ({ ...x, datei: neu(x.datei) })));
+      if (aktiv) setAktiv(neu(aktiv));
       await baumLaden();
     } catch (e) {
       melden(fehlerText(e));
@@ -407,11 +406,10 @@ export function App() {
   const loeschen = async (pfad: string) => {
     try {
       if (await api.loeschen(pfad)) {
-        if (modell(pfad)) {
-          modellSchliessen(pfad);
-          setTabs((t) => t.filter((x) => x.datei !== pfad));
-          if (aktiv === pfad) setAktiv(null);
-        }
+        const weg = (d: string) => d === pfad || d.startsWith(`${pfad}/`);
+        for (const t of tabsRef.current) if (weg(t.datei)) modellSchliessen(t.datei);
+        setTabs((t) => t.filter((x) => !weg(x.datei)));
+        if (aktiv && weg(aktiv)) setAktiv(null);
         await baumLaden();
       }
     } catch (e) {
