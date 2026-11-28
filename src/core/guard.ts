@@ -3,6 +3,14 @@ import path from 'node:path';
 
 export class OutsideWorkspaceError extends Error {}
 
+function istLink(p: string): boolean {
+  try {
+    return fs.lstatSync(p).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
 /** Stellt sicher, dass Dateizugriffe nur innerhalb eines erlaubten Ordners stattfinden. */
 export class PathGuard {
   readonly root: string;
@@ -19,6 +27,7 @@ export class PathGuard {
     this.assertInside(abs);
     let probe = abs;
     while (!fs.existsSync(probe)) {
+      if (istLink(probe)) throw new OutsideWorkspaceError(`Verweis ohne gültiges Ziel: ${rel}`);
       const parent = path.dirname(probe);
       if (parent === probe) break;
       probe = parent;

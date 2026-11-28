@@ -30,6 +30,8 @@ describe('Sicherheit', () => {
     const g = new PathGuard(tmp());
     expect(() => g.resolve('../geheim.txt')).toThrow();
     expect(g.resolve('src/a.py').startsWith(g.root)).toBe(true);
+    fs.symlinkSync(path.join(os.tmpdir(), `fehlt-${Date.now()}`), path.join(g.root, 'link.txt'));
+    expect(() => g.resolve('link.txt')).toThrow();
   });
   it('Sprache aus Endung', () => {
     expect(spracheVonDatei('a/B.java')).toBe('java');

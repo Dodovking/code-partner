@@ -1,3 +1,4 @@
+import { PathGuard } from '../guard';
 import fs from 'node:fs';
 import path from 'node:path';
 import initSqlJs, { Database, SqlJsStatic } from 'sql.js';
@@ -90,13 +91,18 @@ export async function testKopie(root: string, ohneDatei?: string, dbDatei?: stri
   const SQL = await ladeSqlJs();
   const kandidat = dbDatei ?? datenbankDateien(root)[0];
   if (kandidat && fs.existsSync(path.join(root, kandidat))) {
-    return { db: new SQL.Database(fs.readFileSync(path.join(root, kandidat))), quelle: `Test-Kopie von ${kandidat} (im Speicher, Original bleibt unverändert)` };
+    return { db: new SQL.Database(fs.readFileSync(new PathGuard(root).resolve(kandidat))), quelle: `Test-Kopie von ${kandidat} (im Speicher, Original bleibt unverändert)` };
   }
   const db = new SQL.Database();
   const genutzt: string[] = [];
   for (const f of findeDateien(root, (n) => n.toLowerCase().endsWith('.sql'))) {
     if (f === ohneDatei) continue;
-    const text = fs.readFileSync(path.join(root, f), 'utf8');
+    let text: string;
+    try {
+      text = fs.readFileSync(new PathGuard(root).resolve(f), 'utf8');
+    } catch {
+      continue;
+    }
     if (!/\bCREATE\s+TABLE\b/i.test(text)) continue;
     genutzt.push(f);
     for (const st of teileSql(text)) {
