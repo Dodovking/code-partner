@@ -111,6 +111,7 @@ describe('Starten und Projekte', () => {
     expect(startPlan('Main.java', 'win32')).toMatchObject({ befehl: 'java "Main.java"' });
     expect(startPlan('a.lua', 'linux')).toMatchObject({ befehl: 'lua "a.lua"' });
     expect(startPlan('schema.sql')).toEqual({ art: 'sql', datei: 'schema.sql' });
+    expect(startPlan('Schema [lokal].sql')).toEqual({ art: 'sql', datei: 'Schema [lokal].sql' });
     expect(() => startPlan('notizen.md')).toThrow();
     expect(() => startPlan('a" & del x.py')).toThrow();
     expect(() => startPlan('$(touch x).py', 'linux')).toThrow();

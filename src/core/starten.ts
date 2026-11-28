@@ -42,13 +42,13 @@ export function startDatei(aktiv: string | undefined, dateien: string[]): string
 }
 
 export function startPlan(datei: string, plattform: NodeJS.Platform = process.platform): StartPlan {
+  if (path.extname(datei).toLowerCase() === '.sql') return { art: 'sql', datei };
   if (!/^[\p{L}\p{M}\p{N} ._\-/()+,]+$/u.test(datei)) throw new Error(`Der Dateiname „${datei}“ enthält Zeichen, mit denen sie nicht gestartet werden kann.`);
   const pfad = plattform === 'win32' ? datei.replace(/\//g, '\\') : datei;
   const ext = path.extname(datei).toLowerCase();
   if (ext === '.py') return { art: 'befehl', datei, befehl: `${plattform === 'win32' ? 'python' : 'python3'} -u "${pfad}"` };
   if (ext === '.lua') return { art: 'befehl', datei, befehl: `lua "${pfad}"` };
   if (ext === '.java') return { art: 'befehl', datei, befehl: `java "${pfad}"` };
-  if (ext === '.sql') return { art: 'sql', datei };
   throw new Error(`${datei} kann nicht gestartet werden. Starten geht mit Python-, Lua-, Java- und SQL-Dateien.`);
 }
 
