@@ -66,7 +66,9 @@ export class Projekt {
     const abs = this.guard.resolve(rel);
     const st = fs.statSync(abs);
     if (st.size > 2_000_000) throw new Error(`${rel} ist zu groß zum Öffnen (${Math.round(st.size / 1e6)} MB).`);
-    return fs.readFileSync(abs, 'utf8');
+    const roh = fs.readFileSync(abs);
+    if (roh.subarray(0, 8000).includes(0)) throw new Error(`${rel} ist keine Textdatei (z. B. eine Datenbank) und kann nicht im Editor geöffnet werden. Datenbanken prüfst du unten im Reiter „SQL-Test“.`);
+    return roh.toString('utf8');
   }
 
   existiert(rel: string): boolean {

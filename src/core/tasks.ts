@@ -117,7 +117,7 @@ export class AufgabenBoard {
   weiter(): void {
     for (const a of this.aufgaben) {
       if (this.laufend() >= Math.max(1, this.env.settings().maxParallel)) return;
-      if (a.status === 'wartet' && (this.env.settings().autoStart || (a as any).eingereiht)) void this.starten(a.id);
+      if (a.status === 'wartet' && !(a as any).angehalten && (this.env.settings().autoStart || (a as any).eingereiht)) void this.starten(a.id);
     }
   }
 
@@ -131,6 +131,7 @@ export class AufgabenBoard {
       return;
     }
     delete (a as any).eingereiht;
+    delete (a as any).angehalten;
     a.status = 'laeuft';
     a.fehler = undefined;
     this.aktualisieren(a);
@@ -145,6 +146,7 @@ export class AufgabenBoard {
       await this.schleife(a, start);
     } catch (e) {
       a.status = 'wartet';
+      (a as any).angehalten = true;
       a.fehler = (e as Error).message;
       this.log(a, 'fehler', a.fehler);
       this.aktualisieren(a);
@@ -361,11 +363,15 @@ Wenn eine Entscheidung nötig ist, die du nicht sicher ableiten kannst, nutze ru
   async uebernehmen(id: string): Promise<UebernahmeErgebnis> {
     const a = this.get(id);
     if (a.status !== 'pruefung') throw new Error('Nur geprüfte Aufgaben können übernommen werden.');
-    if (await g.mergeLaeuft(this.root)) throw new Error('Eine andere Übernahme ist noch offen. Bitte erst deren Konflikte lösen.');
+    if (await g.mergeLaeuft(this.root)) {
+      if (!(a as any).konfliktOffen) throw new Error('Eine andere Übernahme ist noch offen. Bitte erst deren Konflikte lösen.');
+      return { ok: false, konflikte: await g.offeneKonflikte(this.root), nachricht: 'Die Übernahme wartet noch auf deine Entscheidung pro Datei.' };
+    }
     const gesichert = await g.allesSichern(this.root, `Eigene Änderungen (gesichert vor Übernahme von „${a.titel}“)`, false);
     if (gesichert) this.log(a, 'info', 'Deine ungesicherten Änderungen wurden vorher als Version gespeichert.');
     const r = await g.mergen(this.root, a.branch, `Übernommen: ${a.titel} (CodePartner)`);
     if (!r.ok) {
+      (a as any).konfliktOffen = true;
       this.log(a, 'info', `Konflikt in ${r.konflikte!.map((k) => k.datei).join(', ')} – bitte je Datei entscheiden.`);
       this.aktualisieren(a);
       return { ok: false, konflikte: r.konflikte, nachricht: 'Beide Versionen haben dieselben Stellen geändert. Bitte entscheide pro Datei.' };
@@ -383,12 +389,14 @@ Wenn eine Entscheidung nötig ist, die du nicht sicher ableiten kannst, nutze ru
 
   async uebernahmeAbbrechen(id: string): Promise<void> {
     await g.mergeAbbrechen(this.root);
+    delete (this.get(id) as any).konfliktOffen;
     this.log(this.get(id), 'info', 'Übernahme abgebrochen – dein Code ist unverändert.');
     this.aktualisieren(this.get(id));
   }
 
   private async fertigMachen(a: Aufgabe, commit: string): Promise<void> {
     a.mergeCommit = commit;
+    delete (a as any).konfliktOffen;
     a.status = 'fertig';
     await g.worktreeEntfernen(this.root, a.ordner).catch(() => undefined);
     this.verlaeufe.delete(a.id);
@@ -410,6 +418,7 @@ Wenn eine Entscheidung nötig ist, die du nicht sicher ableiten kannst, nutze ru
     const a = this.get(id);
     this.laeufe.get(id)?.abbruch.abort();
     delete (a as any).eingereiht;
+    (a as any).angehalten = true;
     if (a.status === 'laeuft' || a.status === 'rueckfrage') {
       a.status = 'wartet';
       a.rueckfrage = undefined;

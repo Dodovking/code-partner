@@ -100,18 +100,24 @@ export interface MergeErgebnis {
 
 /** Übernimmt einen Branch. Bei Konflikten bleibt der Merge offen, beide Versionen werden zurückgegeben. */
 export async function mergen(root: string, branch: string, nachricht: string): Promise<MergeErgebnis> {
+  const neu = Number((await git(root, ['rev-list', '--count', `HEAD..${branch}`])).trim());
+  if (!neu) throw new Error('Die Aufgabe enthält keine neuen Änderungen – nichts zu übernehmen.');
   try {
     await git(root, ['merge', '--no-ff', '-m', nachricht, branch], true);
     return { ok: true, commit: await head(root) };
   } catch (e) {
-    const offen = (await git(root, ['diff', '--name-only', '--diff-filter=U']).catch(() => '')).split('\n').filter(Boolean);
-    if (!offen.length) throw e;
-    const konflikte: Konflikt[] = [];
-    for (const datei of offen) {
-      konflikte.push({ datei, meine: await inhalt(root, ':2', datei), assistent: await inhalt(root, ':3', datei) });
-    }
+    const konflikte = await offeneKonflikte(root);
+    if (!konflikte.length) throw e;
     return { ok: false, konflikte };
   }
+}
+
+/** Dateien eines offenen Merges, die noch Konflikte haben – mit beiden Versionen. */
+export async function offeneKonflikte(root: string): Promise<Konflikt[]> {
+  const offen = (await git(root, ['diff', '--name-only', '--diff-filter=U']).catch(() => '')).split('\n').filter(Boolean);
+  const konflikte: Konflikt[] = [];
+  for (const datei of offen) konflikte.push({ datei, meine: await inhalt(root, ':2', datei), assistent: await inhalt(root, ':3', datei) });
+  return konflikte;
 }
 
 export async function konfliktLoesen(root: string, loesungen: { datei: string; inhalt: string | null }[], nachricht: string): Promise<string> {
@@ -140,7 +146,12 @@ export async function mergeLaeuft(root: string): Promise<boolean> {
 
 /** Übernahme rückgängig machen – als neue Version, damit nichts verloren geht. */
 export async function mergeZuruecknehmen(root: string, mergeCommit: string): Promise<string> {
-  await git(root, ['revert', '--no-edit', '-m', '1', mergeCommit], true);
+  try {
+    await git(root, ['revert', '--no-edit', '-m', '1', mergeCommit], true);
+  } catch {
+    await git(root, ['revert', '--abort']).catch(() => undefined);
+    throw new Error('Zurücknehmen kollidiert mit späteren Änderungen an denselben Stellen. Nichts wurde verändert – bitte die betroffenen Stellen von Hand anpassen.');
+  }
   return head(root);
 }
 
