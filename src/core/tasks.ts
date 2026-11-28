@@ -363,7 +363,8 @@ Wenn eine Entscheidung nötig ist, die du nicht sicher ableiten kannst, nutze ru
   async uebernehmen(id: string): Promise<UebernahmeErgebnis> {
     const a = this.get(id);
     if (a.status !== 'pruefung') throw new Error('Nur geprüfte Aufgaben können übernommen werden.');
-    if ((await g.mergeLaeuft(this.root)) && !(await g.mergeVon(this.root, a.branch)) && (await g.mergeVonAelteremStand(this.root, a.branch))) {
+    const offen = await g.mergeHead(this.root);
+    if (offen && (a as any).offenerMerge === offen && !(await g.mergeVon(this.root, a.branch))) {
       await g.mergeAbbrechen(this.root);
       this.log(a, 'info', 'Alte, offene Übernahme dieser Aufgabe verworfen – der nachgebesserte Stand wird neu übernommen.');
     }
@@ -375,6 +376,7 @@ Wenn eine Entscheidung nötig ist, die du nicht sicher ableiten kannst, nutze ru
     if (gesichert) this.log(a, 'info', 'Deine ungesicherten Änderungen wurden vorher als Version gespeichert.');
     const r = await g.mergen(this.root, a.branch, `Übernommen: ${a.titel} (CodePartner)`);
     if (!r.ok) {
+      (a as any).offenerMerge = await g.mergeHead(this.root);
       this.log(a, 'info', `Konflikt in ${r.konflikte!.map((k) => k.datei).join(', ')} – bitte je Datei entscheiden.`);
       this.aktualisieren(a);
       return { ok: false, konflikte: r.konflikte, nachricht: 'Beide Versionen haben dieselben Stellen geändert. Bitte entscheide pro Datei.' };
@@ -399,6 +401,7 @@ Wenn eine Entscheidung nötig ist, die du nicht sicher ableiten kannst, nutze ru
 
   private async fertigMachen(a: Aufgabe, commit: string): Promise<void> {
     a.mergeCommit = commit;
+    delete (a as any).offenerMerge;
     a.status = 'fertig';
     await g.worktreeEntfernen(this.root, a.ordner).catch(() => undefined);
     this.verlaeufe.delete(a.id);
