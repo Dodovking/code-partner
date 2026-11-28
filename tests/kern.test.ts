@@ -113,6 +113,9 @@ describe('Starten und Projekte', () => {
     expect(startPlan('schema.sql')).toEqual({ art: 'sql', datei: 'schema.sql' });
     expect(() => startPlan('notizen.md')).toThrow();
     expect(() => startPlan('a" & del x.py')).toThrow();
+    expect(() => startPlan('$(touch x).py', 'linux')).toThrow();
+    expect(() => startPlan('`id`.py', 'linux')).toThrow();
+    expect(startPlan('Übung (1)/mein-spiel_2.py', 'linux')).toMatchObject({ befehl: 'python3 -u "Übung (1)/mein-spiel_2.py"' });
   });
 
   it('findet die Startdatei', () => {
