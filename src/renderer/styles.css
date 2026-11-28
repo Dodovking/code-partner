@@ -185,6 +185,10 @@ pre { background: var(--code); padding: 8px 10px; border-radius: 7px; overflow: 
 .start { display: grid; place-items: center; height: 100%; }
 .start-karte { text-align: center; width: 520px; display: flex; flex-direction: column; gap: 10px; }
 .start-karte h1 { margin: 6px 0 0; }
-.zuletzt { text-align: left; margin-top: 20px; }
+.zuletzt { text-align: left; margin-top: 20px; max-height: 40vh; overflow: auto; }
+.projekt-zeile { display: flex; gap: 8px; align-items: baseline; }
+.neu-form { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.neu-form input { padding: 9px 12px; font-size: 14px; }
+.sprachen button { flex: 1; }
 .side-label { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 6px; }
 .app.fokus .glyph-hinweis { display: none; }

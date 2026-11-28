@@ -6,6 +6,7 @@ import { DEFAULT_PROVIDERS, LOKALE_CHAT_MODELLE, LOKALE_ERGAENZUNGS_MODELLE, Mod
 import { OllamaProvider } from '../core/llm/ollama';
 import { projektSchluessel } from '../core/project';
 import { gitVorhanden } from '../core/git';
+import { projektAnlegen, projekteAuflisten, projektZuDatei, type StartSprache } from '../core/starten';
 import type { ChatKontext } from '../core/assistant';
 import type { Gedaechtnis, ProviderConfig, Settings } from '../core/shared';
 import { FileSecretStore } from './secrets';
@@ -18,6 +19,7 @@ let platz: Arbeitsplatz | null = null;
 const ergaenzungen = new Map<number, AbortController>();
 
 const settingsDatei = () => path.join(app.getPath('userData'), 'einstellungen.json');
+const projekteOrdner = () => path.join(app.getPath('documents'), 'CodePartner-Projekte');
 
 function standard(): Settings {
   return {
@@ -136,13 +138,24 @@ function ipc(): void {
     const r = await dialog.showOpenDialog(win!, { title: 'Projektordner öffnen', properties: ['openDirectory', 'createDirectory'] });
     return r.canceled ? null : projektOeffnen(r.filePaths[0]);
   });
-  h('projekt:neu', async () => {
-    const r = await dialog.showOpenDialog(win!, { title: 'Ordner für das neue Projekt wählen oder anlegen', buttonLabel: 'Hier anlegen', properties: ['openDirectory', 'createDirectory'] });
+  h('projekte:liste', () => ({ ordner: projekteOrdner(), projekte: projekteAuflisten(projekteOrdner(), settings.letzteProjekte) }));
+  h('projekte:anlegen', async (name: string, sprache: StartSprache) => {
+    const { root, datei } = projektAnlegen(projekteOrdner(), name, sprache);
+    return { projekt: await projektOeffnen(root), datei };
+  });
+  h('projekte:ordnerZeigen', () => (fs.mkdirSync(projekteOrdner(), { recursive: true }), shell.openPath(projekteOrdner())));
+  h('datei:waehlen', async () => {
+    const r = await dialog.showOpenDialog(win!, {
+      title: 'Datei öffnen',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Code', extensions: ['py', 'lua', 'java', 'sql', 'txt', 'md', 'json'] },
+        { name: 'Alle Dateien', extensions: ['*'] },
+      ],
+    });
     if (r.canceled) return null;
-    const root = r.filePaths[0];
-    const beispiel = !fs.readdirSync(root).some((n) => !n.startsWith('.'));
-    if (beispiel) fs.writeFileSync(path.join(root, 'main.py'), 'def begruessen(name):\n    return f"Hallo, {name}!"\n\n\nif __name__ == "__main__":\n    print(begruessen("Welt"))\n');
-    return { ...(await projektOeffnen(root)), beispiel };
+    const { root, rel } = projektZuDatei(r.filePaths[0], settings.letzteProjekte);
+    return { projekt: await projektOeffnen(root), datei: rel };
   });
   h('projekt:oeffnen', (root: string) => projektOeffnen(root));
   h('projekt:aktuell', () => (platz ? { root: platz.root, name: path.basename(platz.root) } : null));
@@ -218,6 +231,8 @@ function ipc(): void {
   // Terminal, SQL, Versionen
   h('terminal:ausfuehren', (befehl: string, bestaetigt: boolean) => p().befehl(befehl, bestaetigt));
   h('terminal:stopp', () => p().befehlStoppen());
+  h('terminal:eingabe', (text: string) => p().eingabe(text));
+  h('programm:plan', (aktiv?: string) => p().startPlan(aktiv));
   h('sql:testen', (sql: string, datei?: string, db?: string, bestaetigt?: boolean) => p().sqlTesten(sql, datei, db, bestaetigt));
   h('sql:datenbanken', () => p().datenbanken());
   h('sql:echt', async (sql: string, db: string) => {

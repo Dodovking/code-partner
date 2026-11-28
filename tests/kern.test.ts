@@ -11,6 +11,7 @@ import { zaehleErgebnis } from '../src/core/lang/tests';
 import { waehleModell } from '../src/core/llm/router';
 import { kritischerBefehl, kritischesSql } from '../src/core/safety';
 import { spracheVonDatei } from '../src/core/shared';
+import { fehltHinweis, projektAnlegen, projekteAuflisten, projektZuDatei, startDatei, startPlan } from '../src/core/starten';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cp-'));
 
@@ -100,5 +101,48 @@ describe('Sonstiges', () => {
   it('wählt bevorzugtes lokales Modell', () => {
     expect(waehleModell(['qwen3:4b', 'qwen2.5-coder:7b'], ['qwen2.5-coder:7b', 'qwen3:4b'])).toBe('qwen2.5-coder:7b');
     expect(waehleModell(['llama3'], ['llama3:latest'])).toBe('llama3:latest');
+  });
+});
+
+describe('Starten und Projekte', () => {
+  it('wählt den passenden Startbefehl', () => {
+    expect(startPlan('src/main.py', 'win32')).toEqual({ art: 'befehl', datei: 'src/main.py', befehl: 'python -u "src\\main.py"' });
+    expect(startPlan('main.py', 'linux')).toMatchObject({ befehl: 'python3 -u "main.py"' });
+    expect(startPlan('Main.java', 'win32')).toMatchObject({ befehl: 'java "Main.java"' });
+    expect(startPlan('a.lua', 'linux')).toMatchObject({ befehl: 'lua "a.lua"' });
+    expect(startPlan('schema.sql')).toEqual({ art: 'sql', datei: 'schema.sql' });
+    expect(startPlan('Schema [lokal].sql')).toEqual({ art: 'sql', datei: 'Schema [lokal].sql' });
+    expect(() => startPlan('notizen.md')).toThrow();
+    expect(() => startPlan('a" & del x.py')).toThrow();
+    expect(() => startPlan('$(touch x).py', 'linux')).toThrow();
+    expect(() => startPlan('`id`.py', 'linux')).toThrow();
+    expect(startPlan('U\u0308bung.py', 'linux')).toMatchObject({ art: 'befehl' });
+    expect(startPlan('Übung (1)/mein-spiel_2.py', 'linux')).toMatchObject({ befehl: 'python3 -u "Übung (1)/mein-spiel_2.py"' });
+  });
+
+  it('findet die Startdatei', () => {
+    expect(startDatei('lib/x.py', ['main.py', 'lib/x.py'])).toBe('lib/x.py');
+    expect(startDatei('README.md', ['README.md', 'main.py'])).toBe('main.py');
+    expect(startDatei(undefined, ['tool/skript.lua'])).toBe('tool/skript.lua');
+    expect(startDatei(undefined, ['a.py', 'b.py'])).toBeUndefined();
+  });
+
+  it('gibt Installationshinweise', () => {
+    expect(fehltHinweis('python -u "main.py"', 9009)).toContain('winget install Python.Python.3.12');
+    expect(fehltHinweis('python -u "main.py"', 1)).toBeNull();
+  });
+
+  it('legt Projekte an und listet sie', () => {
+    const ordner = tmp();
+    const r = projektAnlegen(ordner, ' Rechner ', 'java');
+    expect(r.datei).toBe('Main.java');
+    expect(fs.readFileSync(path.join(r.root, 'Main.java'), 'utf8')).toContain('class Main');
+    expect(() => projektAnlegen(ordner, 'Rechner', 'python')).toThrow(/schon/);
+    expect(() => projektAnlegen(ordner, '../raus', 'python')).toThrow();
+    const alt = tmp();
+    const l = projekteAuflisten(ordner, [alt, path.join(ordner, 'gibtsnicht')]);
+    expect(l.map((p) => p.root)).toEqual([alt, r.root]);
+    expect(projektZuDatei(path.join(r.root, 'src', 'a.py'), [r.root])).toEqual({ root: path.resolve(r.root), rel: 'src/a.py' });
+    expect(projektZuDatei(path.join(alt, 'b.py'), [])).toEqual({ root: path.resolve(alt), rel: 'b.py' });
   });
 });

@@ -5,9 +5,11 @@ import { syntaxFehler } from './lang/parse';
 import { sqlAufEchteDatenbank, sqlSyntax, sqlTesten, datenbankDateien } from './lang/sql';
 import { linterBefunde } from './lang/tests';
 import type { ModelRouter } from './llm/router';
+import type { ChildProcess } from 'node:child_process';
 import { runCommand } from './proc';
 import { Projekt, ProjektDaten, stilErkennen } from './project';
 import { kritischerBefehl } from './safety';
+import { fehltHinweis, startDatei, startPlan, type StartPlan } from './starten';
 import { AufgabenBoard } from './tasks';
 import type { Befund, BefehlsErgebnis, ChatNachricht, Gedaechtnis, Settings } from './shared';
 import { spracheVonDatei } from './shared';
@@ -40,6 +42,7 @@ export class Arbeitsplatz {
   chat: ChatNachricht[];
   private chatAbbruch: AbortController | null = null;
   private terminal = new Map<string, AbortController>();
+  private prozesse = new Map<string, ChildProcess>();
 
   constructor(readonly root: string, datenOrdner: string, private env: Umgebung) {
     this.projekt = new Projekt(root);
@@ -194,9 +197,36 @@ export class Arbeitsplatz {
     this.terminal.get(terminalId)?.abort();
     const ctrl = new AbortController();
     this.terminal.set(terminalId, ctrl);
-    const r = await runCommand(befehl, { cwd: this.root, timeoutMs: 30 * 60_000, signal: ctrl.signal, onOutput: (t) => this.env.melden('terminal', { terminalId, text: t }) });
-    this.terminal.delete(terminalId);
+    const r = await runCommand(befehl, {
+      cwd: this.root,
+      timeoutMs: 30 * 60_000,
+      signal: ctrl.signal,
+      env: { PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' },
+      onSpawn: (c) => this.prozesse.set(terminalId, c),
+      onOutput: (t) => this.env.melden('terminal', { terminalId, text: t }),
+    });
+    if (this.terminal.get(terminalId) === ctrl) {
+      this.terminal.delete(terminalId);
+      this.prozesse.delete(terminalId);
+    }
+    const hinweis = fehltHinweis(befehl, r.code);
+    if (hinweis) this.env.melden('terminal', { terminalId, text: `\n${hinweis}\n` });
     return { code: r.code, ausgabe: r.output };
+  }
+
+  startPlan(aktiv?: string): StartPlan {
+    const datei = startDatei(aktiv, this.projekt.dateien());
+    if (!datei) throw new Error('Keine startbare Datei gefunden. Öffne eine Python-, Lua-, Java- oder SQL-Datei und klick dann auf „Starten“.');
+    this.projekt.guard.resolve(datei);
+    return startPlan(datei);
+  }
+
+  /** Tastatureingabe an das laufende Programm (z. B. für input()). */
+  eingabe(text: string, terminalId = 'haupt'): boolean {
+    const c = this.prozesse.get(terminalId);
+    if (!c?.stdin || c.stdin.destroyed) return false;
+    c.stdin.write(`${text}\n`);
+    return true;
   }
 
   befehlStoppen(terminalId = 'haupt'): void {

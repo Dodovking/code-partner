@@ -8,6 +8,8 @@ import type {
   Gedaechtnis,
   Settings,
   SqlErgebnis,
+  StartPlan,
+  StartSprache,
   UebernahmeErgebnis,
 } from '../core/shared';
 
@@ -46,7 +48,12 @@ const i = <T,>(ch: string, ...a: unknown[]): Promise<T> => b().invoke(ch, ...a);
 
 export const api = {
   bestaetigen: (frage: string) => i<boolean>('bestaetigen', frage),
-  projektNeu: () => i<(ProjektInfo & { beispiel: boolean }) | null>('projekt:neu'),
+  projekteListe: () => i<{ ordner: string; projekte: { root: string; name: string; geaendert: number }[] }>('projekte:liste'),
+  projektAnlegen: (name: string, sprache: StartSprache) => i<{ projekt: ProjektInfo; datei: string }>('projekte:anlegen', name, sprache),
+  projekteOrdnerZeigen: () => i('projekte:ordnerZeigen'),
+  dateiWaehlen: () => i<{ projekt: ProjektInfo; datei: string } | null>('datei:waehlen'),
+  startPlan: (aktiv?: string) => i<StartPlan>('programm:plan', aktiv),
+  eingabe: (text: string) => i<boolean>('terminal:eingabe', text),
   projektWaehlen: () => i<ProjektInfo | null>('projekt:waehlen'),
   projektOeffnen: (root: string) => i<ProjektInfo>('projekt:oeffnen', root),
   projektAktuell: () => i<ProjektInfo | null>('projekt:aktuell'),

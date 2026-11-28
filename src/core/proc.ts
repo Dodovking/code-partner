@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 
 export interface RunResult {
   code: number | null;
@@ -14,6 +14,8 @@ export interface RunOptions {
   env?: Record<string, string>;
   onOutput?: (chunk: string) => void;
   maxOutput?: number;
+  /** Gibt den gestarteten Prozess heraus, z. B. um Eingaben weiterzuleiten. */
+  onSpawn?: (child: ChildProcess) => void;
 }
 
 const isWin = process.platform === 'win32';
@@ -34,6 +36,8 @@ export function runCommand(command: string, opts: RunOptions): Promise<RunResult
     const child = isWin
       ? spawn('cmd.exe', ['/d', '/s', '/c', command], { cwd: opts.cwd, env: { ...process.env, ...opts.env }, windowsHide: true, windowsVerbatimArguments: true })
       : spawn('/bin/bash', ['-lc', command], { cwd: opts.cwd, env: { ...process.env, ...opts.env }, detached: true });
+    opts.onSpawn?.(child);
+    child.stdin?.on('error', () => undefined);
     let output = '';
     let timedOut = false;
     let aborted = false;
