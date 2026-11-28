@@ -389,7 +389,7 @@ export function App() {
   };
 
   const umbenennen = async (pfad: string) => {
-    const nach = await eingabe('Neuer Name/Pfad:', pfad);
+    const nach = (await eingabe('Neuer Name/Pfad:', pfad))?.replace(/\\/g, '/');
     if (!nach || nach === pfad) return;
     try {
       await api.umbenennen(pfad, nach);
