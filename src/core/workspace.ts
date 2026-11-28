@@ -217,6 +217,7 @@ export class Arbeitsplatz {
   startPlan(aktiv?: string): StartPlan {
     const datei = startDatei(aktiv, this.projekt.dateien());
     if (!datei) throw new Error('Keine startbare Datei gefunden. Öffne eine Python-, Lua-, Java- oder SQL-Datei und klick dann auf „Starten“.');
+    this.projekt.guard.resolve(datei);
     return startPlan(datei);
   }
 
